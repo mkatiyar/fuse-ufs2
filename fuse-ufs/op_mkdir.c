@@ -162,6 +162,10 @@ static int ufs_mkdir(uufsd_t *ufs, ino_t parent, ino_t inum, char *name)
 	 */
 	if (parent != ino) {
 		parent_inode->i_nlink++;
+		if (ufs->d_fs.fs_magic == FS_UFS2_MAGIC) {
+			UFS_DINODE(vnode2inode(vnode))->di_dirdepth =
+			    UFS_DINODE(parent_inode)->di_dirdepth + 1;
+		}
 	}
 
 cleanup:

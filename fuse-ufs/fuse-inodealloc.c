@@ -104,8 +104,12 @@ ufs_inode_alloc(struct inode *ip, int cg,
 gotit:
 	/*
 	 * Check to see if we need to initialize more inodes.
+	 * Save the pre-increment cg_initediblk so we zero and write the block
+	 * that actually covers [old_inited, old_inited + INOPB(fs)), and flush
+	 * the initialized inode block BEFORE persisting the updated CG header.
 	 */
 	ibp = NULL;
+	int32_t old_inited = cgp->cg_initediblk;
 	if (fs->fs_magic == FS_UFS2_MAGIC &&
 	    ipref + INOPB(fs) > cgp->cg_initediblk &&
 	    cgp->cg_initediblk < cgp->cg_niblk) {
@@ -114,18 +118,19 @@ gotit:
 			ret = -ENOMEM;
 			goto out;
 		}
-		error = blkread(ufs, fsbtodb(fs,
-		    ino_to_fsba(fs, cg * fs->fs_ipg + cgp->cg_initediblk)),
-		    ibp, (int)fs->fs_bsize);
-		if (error == -1) {
-			ret = -EIO;
-			goto out;
-		}
 		bzero(ibp, (int)fs->fs_bsize);
 		dp2 = (struct ufs2_dinode *)ibp;
 		for (i = 0; i < INOPB(fs); i++) {
 			dp2->di_gen = rand() / 2 + 1;
+			ffs_update_dinode_ckhash(fs, dp2);
 			dp2++;
+		}
+		error = blkwrite(ufs, fsbtodb(fs,
+		    ino_to_fsba(fs, cg * fs->fs_ipg + old_inited)),
+		    ibp, (int)fs->fs_bsize);
+		if (error == -1) {
+			ret = -EIO;
+			goto out;
 		}
 		cgp->cg_initediblk += INOPB(fs);
 	}
@@ -139,19 +144,11 @@ gotit:
 		fs->fs_cstotal.cs_ndir++;
 		fs->fs_cs(fs, cg).cs_ndir++;
 	}
+	ffs_update_cghash(fs, cgp);
 	error = blkwrite(ufs, fsbtodb(fs, cgtod(fs, cg)), buf, (int)fs->fs_cgsize);
 	if (error == -1) {
 		ret = -EIO;
 		goto out;
-	}
-	if (ibp != NULL) {
-		error = blkwrite(ufs, fsbtodb(fs,
-		    ino_to_fsba(fs, cg * fs->fs_ipg + cgp->cg_initediblk)),
-		    ibp, (int)fs->fs_bsize);
-		if (error == -1) {
-			ret = -EIO;
-			goto out;
-		}
 	}
 
 	ret = (cg * fs->fs_ipg + ipref);

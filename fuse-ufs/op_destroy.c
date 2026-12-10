@@ -26,17 +26,29 @@ void op_destroy (void *userdata)
 	struct fs *fs = &ufs->d_fs;
 	int i;
 
-	if (fs->fs_fmod) {
-		for (i = 0; i < fs->fs_cssize; i += fs->fs_bsize) {
-			if (blkwrite(ufs, fsbtodb(fs, fs->fs_csaddr + numfrags(fs, i)),
-				     (void *)(((char *)fs->fs_csp) + i),
-				     (size_t)(fs->fs_cssize - i < fs->fs_bsize ? fs->fs_cssize - i : fs->fs_bsize)) == -1) {
-				fprintf(stderr, "Unable to flush superblock: %s", ufs->d_error);
+	if (!fs->fs_ronly) {
+		if (fs->fs_fmod && fs->fs_csp) {
+			for (i = 0; i < fs->fs_cssize; i += fs->fs_bsize) {
+				if (blkwrite(ufs, fsbtodb(fs, fs->fs_csaddr + numfrags(fs, i)),
+					     (void *)(((char *)fs->fs_csp) + i),
+					     (size_t)(fs->fs_cssize - i < fs->fs_bsize ? fs->fs_cssize - i : fs->fs_bsize)) == -1) {
+					fprintf(stderr, "Unable to flush cylinder summary: %s\n", ufs->d_error);
+				}
 			}
 		}
+		fs->fs_fmod = 0;
+		fs->fs_clean = 1;
+		fs->fs_time = time(NULL);
+		if (sbwrite(ufs, 0) == -1) {
+			fprintf(stderr, "Unable to flush primary superblock: %s\n", ufs->d_error);
+		}
+		fsync(ufs->d_fd);
+	}
+	if (fs->fs_csp) {
 		free(fs->fs_csp);
 		fs->fs_csp = NULL;
-		sbwrite(ufs, 1);
+		fs->fs_maxcluster = NULL;
+		fs->fs_contigdirs = NULL;
 	}
 
 	debugf("enter");

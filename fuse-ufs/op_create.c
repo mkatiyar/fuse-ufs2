@@ -154,6 +154,8 @@ int op_create (const char *path, mode_t mode, struct fuse_file_info *fi)
 	int rt;
 	uufsd_t *ufs = current_ufs();
 
+	RETURN_IF_RDONLY(ufs);
+
 	debugf("enter");
 	debugf("path = %s, mode: 0%o", path, mode);
 

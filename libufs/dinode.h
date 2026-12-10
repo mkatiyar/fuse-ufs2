@@ -147,7 +147,13 @@ struct ufs2_dinode {
 	ufs2_daddr_t	di_extb[NXADDR];/*  96: External attributes block. */
 	ufs2_daddr_t	di_db[NDADDR];	/* 112: Direct disk blocks. */
 	ufs2_daddr_t	di_ib[NIADDR];	/* 208: Indirect disk blocks. */
-	int64_t		di_spare[3];	/* 232: Reserved; currently unused */
+	u_int64_t	di_modrev;	/* 232: i_modrev for NFSv4 */
+	union {
+		u_int32_t di_freelink;	/* 240: SUJ: Next unlinked inode. */
+		u_int32_t di_dirdepth;	/* 240: IFDIR: depth from root dir */
+	};
+	u_int32_t	di_ckhash;	/* 244: if CK_INODE, its check-hash */
+	u_int32_t	di_spare[2];	/* 248: Reserved; currently unused */
 };
 
 /*

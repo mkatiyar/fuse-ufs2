@@ -76,6 +76,8 @@ int op_rename(const char *source, const char *dest)
 	struct ufs_vnode *src_vnode = NULL;
 	uufsd_t *ufs = current_ufs();
 
+	RETURN_IF_RDONLY(ufs);
+
 	debugf("source: %s, dest: %s", source, dest);
 
 	rt = do_check_split(source, &p_src, &r_src);

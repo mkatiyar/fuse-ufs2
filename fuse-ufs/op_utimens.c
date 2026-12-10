@@ -27,6 +27,8 @@ int op_utimens (const char *path, const struct timespec tv[2])
 	struct inode *inode;
 	uufsd_t  *ufs = current_ufs();
 
+	RETURN_IF_RDONLY(ufs);
+
 	debugf("enter");
 	debugf("path = %s", path);
 
