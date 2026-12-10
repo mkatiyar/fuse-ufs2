@@ -38,6 +38,8 @@ int op_symlink (const char *sourcename, const char *destname)
 	uufsd_t *ufs = current_ufs();
 	size_t sourcelen = strlen(sourcename);
 
+	RETURN_IF_RDONLY(ufs);
+
 	debugf("enter");
 	debugf("source: %s, dest: %s", sourcename, destname);
 

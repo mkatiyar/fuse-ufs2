@@ -340,7 +340,9 @@ struct fs {
 	int32_t	 fs_avgfilesize;	/* expected average file size */
 	int32_t	 fs_avgfpdir;		/* expected # of files per directory */
 	int32_t	 fs_save_cgsize;	/* save real cg size to use fs_bsize */
-	int32_t	 fs_sparecon32[26];	/* reserved for future constants */
+	int32_t	 fs_sparecon32[24];	/* reserved for future constants */
+	u_int32_t fs_ckhash;		/* if CK_SUPERBLOCK, its check-hash */
+	u_int32_t fs_metackhash;	/* metadata check-hash, see CK_ below */
 	int32_t  fs_flags;		/* see FS_ flags below */
 	int32_t	 fs_contigsumsize;	/* size of cluster summary array */ 
 	int32_t	 fs_maxsymlinklen;	/* max length of an internal symlink */
@@ -404,14 +406,27 @@ CTASSERT(sizeof(struct fs) == 1376);
  * file system rather than maintain a single mount label for all
  * objects.
  */
-#define FS_UNCLEAN    0x01	/* filesystem not clean at mount */
-#define FS_DOSOFTDEP  0x02	/* filesystem using soft dependencies */
-#define FS_NEEDSFSCK  0x04	/* filesystem needs sync fsck before mount */
-#define FS_INDEXDIRS  0x08	/* kernel supports indexed directories */
-#define FS_ACLS       0x10	/* file system has ACLs enabled */
-#define FS_MULTILABEL 0x20	/* file system is MAC multi-label */
-#define FS_GJOURNAL   0x40	/* gjournaled file system */
-#define FS_FLAGS_UPDATED 0x80	/* flags have been moved to new location */
+#define FS_UNCLEAN    0x0001	/* filesystem not clean at mount */
+#define FS_DOSOFTDEP  0x0002	/* filesystem using soft dependencies */
+#define FS_NEEDSFSCK  0x0004	/* filesystem needs sync fsck before mount */
+#define FS_SUJ        0x0008	/* Filesystem using softupdate journal */
+#define FS_INDEXDIRS  0x0008	/* legacy alias; bit 0x08 is FS_SUJ in FreeBSD >= 9 */
+#define FS_ACLS       0x0010	/* file system has POSIX.1e ACLs enabled */
+#define FS_MULTILABEL 0x0020	/* file system is MAC multi-label */
+#define FS_GJOURNAL   0x0040	/* gjournaled file system */
+#define FS_FLAGS_UPDATED 0x0080	/* flags have been moved to new location */
+#define FS_NFS4ACLS   0x0100	/* file system has NFSv4 ACLs enabled */
+#define FS_METACKHASH 0x0200	/* kernel supports metadata check hashes */
+#define FS_TRIM       0x0400	/* issue BIO_DELETE for deleted blocks */
+
+/*
+ * Metadata check-hash flags (fs_metackhash).
+ */
+#define CK_SUPERBLOCK 0x0001	/* the superblock */
+#define CK_CYLGRP     0x0002	/* the cylinder groups */
+#define CK_INODE      0x0004	/* inodes */
+#define CK_INDIR      0x0008	/* indirect blocks */
+#define CK_DIR        0x0010	/* directory contents */
 
 /*
  * Macros to access bits in the fs_active array.
@@ -481,7 +496,8 @@ struct cg {
 	int32_t  cg_niblk;		/* number of inode blocks this cg */
 	int32_t	 cg_initediblk;		/* last initialized inode */
 	int32_t	 cg_unrefs;		/* number of unreferenced inodes */
-	int32_t	 cg_sparecon32[2];	/* reserved for future use */
+	int32_t	 cg_sparecon32[1];	/* reserved for future use */
+	u_int32_t cg_ckhash;		/* check-hash of this cg */
 	ufs_time_t cg_time;		/* time last written */
 	int64_t	 cg_sparecon64[3];	/* reserved for future use */
 	u_int8_t cg_space[1];		/* space for cylinder group maps */

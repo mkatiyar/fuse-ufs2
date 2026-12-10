@@ -81,6 +81,8 @@ int op_rmdir (const char *path)
 
 	uufsd_t *ufs = current_ufs();
 
+	RETURN_IF_RDONLY(ufs);
+
 	debugf("enter");
 	debugf("path = %s", path);
 

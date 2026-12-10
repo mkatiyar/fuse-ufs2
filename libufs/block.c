@@ -99,6 +99,12 @@ bwrite(struct uufsd *disk, ufs2_daddr_t blockno, const void *data, size_t size)
 
 	ERROR(disk, NULL);
 
+	if (disk->d_fs.fs_ronly) {
+		errno = EROFS;
+		ERROR(disk, "filesystem is mounted read-only");
+		return (-1);
+	}
+
 	rv = ufs_disk_write(disk);
 	if (rv == -1) {
 		ERROR(disk, "failed to open disk for writing");

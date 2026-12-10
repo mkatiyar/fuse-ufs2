@@ -25,6 +25,8 @@ int op_truncate(const char *path, off_t length)
 	ufs_file_t file;
 	uufsd_t *ufs = current_ufs();
 
+	RETURN_IF_RDONLY(ufs);
+
 	debugf("enter");
 	debugf("path = %s", path);
 
@@ -60,6 +62,9 @@ int op_ftruncate(const char *path, off_t length, struct fuse_file_info *fi)
 {
 	size_t rt;
 	ufs_file_t file = UFS_FILE(fi->fh);
+	uufsd_t *ufs = current_ufs();
+
+	RETURN_IF_RDONLY(ufs);
 
 	debugf("enter");
 	debugf("path = %s", path);

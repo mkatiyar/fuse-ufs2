@@ -64,6 +64,7 @@ void * op_init (struct fuse_conn_info *conn)
 		bcopy(buf, space, (u_int)size);
 		space = (char *)space + size;
 	}
+	free(buf);
 	if (fs->fs_contigsumsize > 0) {
 		fs->fs_maxcluster = lp = space;
 		for (i = 0; i < fs->fs_ncg; i++)
@@ -75,8 +76,43 @@ void * op_init (struct fuse_conn_info *conn)
 	bzero(fs->fs_contigdirs, size);
 	fs->fs_active = NULL;
 
+	/*
+	 * Pre-mount safety gate for read-write mounts:
+	 * Refuse R/W (downgrade to read-only unless force is set) when the
+	 * filesystem uses Soft Updates Journaling (FS_SUJ) or is dirty/unclean.
+	 */
+	if (ufsdata->readonly == 0 && !ufsdata->force) {
+		if (fs->fs_flags & FS_SUJ) {
+			fprintf(stderr,
+			    "fuse-ufs: WARNING: %s has Soft Updates Journaling (FS_SUJ) enabled, "
+			    "which fuse-ufs cannot maintain; mounting read-only to prevent corruption\n",
+			    ufsdata->device);
+			ufsdata->readonly = 1;
+		} else if (fs->fs_clean == 0 || fs->fs_fmod != 0 ||
+		    (fs->fs_flags & (FS_UNCLEAN | FS_NEEDSFSCK))) {
+			fprintf(stderr,
+			    "fuse-ufs: WARNING: %s is not clean (fs_clean=%d, fs_fmod=%d, fs_flags=0x%x); "
+			    "run fsck_ufs first; mounting read-only\n",
+			    ufsdata->device, fs->fs_clean, fs->fs_fmod, fs->fs_flags);
+			ufsdata->readonly = 1;
+		}
+	}
+
 	/* honour readonly mount option: copy into temporary superblock field */
 	fs->fs_ronly = ufsdata->readonly;
+
+	if (fs->fs_ronly == 0) {
+		/* Mark filesystem dirty while mounted R/W so abrupt crashes trigger fsck */
+		fs->fs_clean = 0;
+		fs->fs_time = time(NULL);
+		if (sbwrite(&ufsdata->ufs, 0) == -1) {
+			fprintf(stderr,
+			    "fuse-ufs: WARNING: unable to write superblock on %s; falling back to read-only\n",
+			    ufsdata->device);
+			fs->fs_ronly = 1;
+			ufsdata->readonly = 1;
+		}
+	}
 
 	debugf("FileSystem %s", (ufsdata->ufs.d_fs.fs_ronly == 0) ? "Read&Write" : "ReadOnly");
 	debugf("leave");

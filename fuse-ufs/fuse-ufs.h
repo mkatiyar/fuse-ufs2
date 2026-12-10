@@ -72,7 +72,7 @@
 #define RETURN_IF_RDONLY(ufs) \
 	do {	\
 		if (ufs->d_fs.fs_ronly) \
-		    return EROFS;	\
+		    return -EROFS;	\
 	} while(0)
 
 #define UFS_FILE(efile) ((void *) (unsigned long) (efile))

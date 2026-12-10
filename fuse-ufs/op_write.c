@@ -71,6 +71,9 @@ int op_write (const char *path, const char *buf, size_t size, off_t offset, stru
 {
 	size_t rt;
 	ufs_file_t efile = UFS_FILE(fi->fh);
+	uufsd_t *ufs = current_ufs();
+
+	RETURN_IF_RDONLY(ufs);
 
 	debugf("enter");
 	debugf("path = %s", path);

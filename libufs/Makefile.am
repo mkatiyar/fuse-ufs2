@@ -4,6 +4,7 @@ noinst_LIBRARIES = libufs.a
 libufs_a_SOURCES = \
 	block.c \
 	cgroup.c \
+	crc32c.c \
 	inode.c \
 	sblock.c \
 	type.c

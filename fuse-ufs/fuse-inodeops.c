@@ -352,7 +352,9 @@ ufs_alloccg(struct inode *ip, int cg, ufs2_daddr_t bpref, int size)
 	if (size == fs->fs_bsize) {
 		blkno = ufs_alloccgblk(ip, blockbuf, bpref);
 		ACTIVECLEAR(fs, cg);
+		ffs_update_cghash(fs, cgp);
 		blkwrite((uufsd_t *)ip->i_dev, fsbtodb(fs, cgtod(fs, cg)), blockbuf, fs->fs_cgsize);
+		free(blockbuf);
 		return (blkno);
 	}
 	/*
@@ -383,7 +385,9 @@ ufs_alloccg(struct inode *ip, int cg, ufs2_daddr_t bpref, int size)
 		fs->fs_fmod = 1;
 		cgp->cg_frsum[i]++;
 		ACTIVECLEAR(fs, cg);
+		ffs_update_cghash(fs, cgp);
 		blkwrite((uufsd_t *)ip->i_dev, fsbtodb(fs, cgtod(fs, cg)), blockbuf, fs->fs_cgsize);
+		free(blockbuf);
 		return (blkno);
 	}
 	bno = ffs_mapsearch(fs, cgp, bpref, allocsiz);
@@ -400,7 +404,9 @@ ufs_alloccg(struct inode *ip, int cg, ufs2_daddr_t bpref, int size)
 	fs->fs_fmod = 1;
 	blkno = cgbase(fs, cg) + bno;
 	ACTIVECLEAR(fs, cg);
+	ffs_update_cghash(fs, cgp);
 	blkwrite((uufsd_t *)ip->i_dev, fsbtodb(fs, cgtod(fs, cg)), blockbuf, fs->fs_cgsize);
+	free(blockbuf);
 	return (blkno);
 
 fail:
@@ -610,7 +616,9 @@ ufs_block_free(
 		}
 	}
 	fs->fs_fmod = 1;
-	(void)blkwrite(ufs, cgblkno, buf, ufs->d_fs.fs_bsize);
+	ffs_update_cghash(fs, cgp);
+	(void)blkwrite(ufs, cgblkno, buf, (size_t)fs->fs_cgsize);
+	ufs_free_mem(&buf);
 }
 
 
@@ -848,6 +856,7 @@ ufs_write_inode(uufsd_t *ufs, ino_t ino, struct ufs_vnode *vnode)
 	copy_incore_to_ondisk(vnode2inode(vnode), UFS_DINODE(vnode2inode(vnode)));
 	/* getino above sets the inode block */
 	bcopy(UFS_DINODE(vnode2inode(vnode)), dinop, sizeof(*dinop));
+	ffs_update_dinode_ckhash(&ufs->d_fs, dinop);
 	rc = blkwrite(ufs, fsbtodb(&ufs->d_fs, ino_to_fsba(&ufs->d_fs, ino)),
 				ufs->d_inoblock, ufs->d_fs.fs_bsize);
 	if (rc <= 0) {
@@ -1139,15 +1148,17 @@ ufs_free_inode(uufsd_t *ufs, struct ufs_vnode *vnode, ino_t ino, int mode)
 	cgp->cg_cs.cs_nifree++;
 	fs->fs_cstotal.cs_nifree++;
 	fs->fs_cs(fs, cg).cs_nifree++;
-	if (IFTODT(mode) == IFDIR) {
+	if (IFTODT(mode) == DT_DIR) {
 		cgp->cg_cs.cs_ndir--;
 		fs->fs_cstotal.cs_ndir--;
 		fs->fs_cs(fs, cg).cs_ndir--;
 	}
 	fs->fs_fmod = 1;
+	ffs_update_cghash(fs, cgp);
 	error = blkwrite(ufs, cgbno, buf, (int)fs->fs_cgsize);
 	if (error == -1) {
 		debugf("Unable to write the buffer\n");
+		ufs_free_mem(&buf);
 		return -EIO;
 	}
 	ufs_free_mem(&buf);

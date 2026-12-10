@@ -29,10 +29,11 @@ int op_fsync (const char *path, int datasync, struct fuse_file_info *fi)
 	debugf("enter");
 	debugf("path = %s (%p)", path, fi);
 	
-	rc = sbwrite(ufs, 1);
+	rc = sbwrite(ufs, 0);
 	if (rc) {
 		return -EIO;
 	}
+	fsync(ufs->d_fd);
 
 	debugf("leave");
 	return 0;

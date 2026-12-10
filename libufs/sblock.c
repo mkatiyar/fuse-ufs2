@@ -111,7 +111,9 @@ sbread(struct uufsd *disk)
 int
 sbwrite(struct uufsd *disk, int all)
 {
-	struct fs *fs;
+	struct fs *fs, *sbp;
+	char sbbuf[SBLOCKSIZE];
+	size_t sbsize;
 	int i;
 
 	ERROR(disk, NULL);
@@ -122,14 +124,29 @@ sbwrite(struct uufsd *disk, int all)
 		disk->d_sblock = disk->d_fs.fs_sblockloc / disk->d_bsize;
 	}
 
-	if (bwrite(disk, disk->d_sblock, fs, SBLOCKSIZE) == -1) {
+	sbsize = (fs->fs_sbsize > 0 && fs->fs_sbsize <= SBLOCKSIZE) ?
+	    (size_t)fs->fs_sbsize : (size_t)SBLOCKSIZE;
+	memcpy(sbbuf, disk->d_sb, sbsize);
+	sbp = (struct fs *)sbbuf;
+	/* Do not leak in-memory runtime pointers onto disk */
+	memset(sbp->fs_ocsp, 0, sizeof(sbp->fs_ocsp));
+	sbp->fs_contigdirs = NULL;
+	sbp->fs_csp = NULL;
+	sbp->fs_maxcluster = NULL;
+	sbp->fs_active = NULL;
+	if (sbp->fs_metackhash & CK_SUPERBLOCK) {
+		sbp->fs_ckhash = ffs_calc_sbhash(sbp);
+		fs->fs_ckhash = sbp->fs_ckhash;
+	}
+
+	if (bwrite(disk, disk->d_sblock, sbbuf, sbsize) == -1) {
 		ERROR(disk, "failed to write superblock");
 		return (-1);
 	}
 	if (all) {
 		for (i = 0; i < fs->fs_ncg; i++)
 			if (bwrite(disk, fsbtodb(fs, cgsblock(fs, i)),
-			    fs, SBLOCKSIZE) == -1) {
+			    sbbuf, sbsize) == -1) {
 				ERROR(disk, "failed to update a superblock");
 				return (-1);
 			}

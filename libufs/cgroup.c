@@ -77,8 +77,9 @@ cgwrite1(struct uufsd *disk, int c)
 	struct fs *fs;
 
 	fs = &disk->d_fs;
+	ffs_update_cghash(fs, &disk->d_cg);
 	if (bwrite(disk, fsbtodb(fs, cgtod(fs, c)),
-	    disk->d_cgunion.d_buf, fs->fs_bsize) == -1) {
+	    disk->d_cgunion.d_buf, fs->fs_cgsize) == -1) {
 		ERROR(disk, "unable to write cylinder group");
 		return (-1);
 	}

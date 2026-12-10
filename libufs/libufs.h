@@ -127,6 +127,14 @@ int sbread(struct uufsd *);
 int sbwrite(struct uufsd *, int);
 
 /*
+ * crc32c.c
+ */
+u_int32_t ufs_crc32c(u_int32_t, const void *, size_t);
+u_int32_t ffs_calc_sbhash(struct fs *);
+void ffs_update_cghash(const struct fs *, struct cg *);
+void ffs_update_dinode_ckhash(const struct fs *, struct ufs2_dinode *);
+
+/*
  * type.c
  */
 int ufs_disk_close(struct uufsd *);
